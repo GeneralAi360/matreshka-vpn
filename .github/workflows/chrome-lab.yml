@@ -1,0 +1,17 @@
+name: Isolated Chrome SOCKS lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/v0.5-chrome-profile]
+permissions:
+  contents: read
+jobs:
+  chrome-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: google-chrome --version
+      - run: sudo env MATRESHKA_CHROME_LAB=YES python3 -B tests/chrome_isolated_lab.py

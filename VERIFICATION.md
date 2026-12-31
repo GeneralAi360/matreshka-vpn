@@ -1,3 +1,8 @@
+# Проверка v0.5 — draft
+- Offline: 122 теста PASS (113 из v0.4, 9 добавлено Chrome). CLI выбора, план и создание отдельной папки, запреты автозапуска/DevTools флагов.
+- Реальный Chrome lab запускается на отдельном CI runner и не использует внешнюю сеть: синтетические HTTP/HTTPS, hostname в SOCKS, прямой контроль и no fallback, восстановление, отдельная CDP localhost сессия. Локально NOT_RUN: нет root/caps для namespace. Итоги CI проверять по SHA/логу.
+- Реальные SSH/VPS, внешний IP, DNS, IPv6/WebRTC/UDP, физические Windows/macOS/Linux Chrome, production CDP/Playwright NOT_RUN.
+
 # Проверка v0.4 — draft
 - 113/113 offline tests PASS: 93 предыдущих + 20 диагностика/peer/restore/lab gate. Реальные публичные CLI explain и restore-check проверены на synthetic fixture; status без согласия блокируется, live status NOT_RUN.
 - Изолированный kernel lab: локально wg/iptables отсутствуют, effective capabilities = 0; exit 2 NOT_RUN без opt-in. Добавлен отдельный workflow на draft-ветке и по ручному запуску на disposable Ubuntu runner; настоящий handshake/NAT/firewall/revoke пока NOT_RUN.

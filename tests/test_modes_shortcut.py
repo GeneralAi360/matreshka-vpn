@@ -25,7 +25,7 @@ class Modes(unittest.TestCase):
     def test_antigravity_blocked(self):
         r=self.call(["L","macos","Antigravity","B"]);self.assertEqual(r.returncode,2)
     def test_other_browser_blocked(self):
-        r=self.call(["L","windows","Chrome","B"]);self.assertEqual(r.returncode,2)
+        r=self.call(["L","windows","Edge","B"]);self.assertEqual(r.returncode,2)
         self.assertEqual(app_support("Firefox","android"),"APP_PROXY_SUPPORT_UNVERIFIED")
     def test_full_handoff(self):
         r=self.call(["L","macos","Safari","A","нет"]);self.assertEqual(r.returncode,2)

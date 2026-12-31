@@ -36,3 +36,6 @@ python -B -m unittest discover -s tests -v
 - [Диагностика/устройства/резервирование](references/maintenance.md): безопасные read-only статусы и offline планы; не автоматическое обслуживание.
 - [Браузер и удалённое исполнение](references/app-proxy.md): отдельные маршруты и проверка egress каждого runtime.
 - Изолированная лаборатория WireGuard: workflow Isolated WireGuard kernel lab на draft-ветке и вручную на выделенном CI runner; `MATRESHKA_ISOLATED_LAB=YES` и root только в disposable среде. На реальном VPS не запускать. Локальный NOT_RUN не является PASS.
+
+## v0.5 — Chrome Desktop через SOCKS5
+[Выбор профиля Chrome, DevTools, схема навыков и приёмка](references/chrome.md): фиксированный отдельный профиль, явное согласие и отсутствие автозапуска. Лабораторный workflow Isolated Chrome SOCKS lab на draft-ветке проверяет только синтетические HTTP(S) и CDP loopback; VPS и пользовательские устройства отдельно.

@@ -9,7 +9,9 @@ def app_support(name,os_name):
     name=name.strip().lower()
     if name=="firefox" and os_name in {"windows","macos","linux"}:
         return "SOCKS5_SETTINGS_DOCUMENTED_LIVE_UNVERIFIED"
-    if name in {"codex","antigravity","chromium","chrome","edge","safari"}:
+    if name in {"chrome","google chrome"} and os_name in {"windows","macos","linux"}:
+        return "SOCKS5_SETTINGS_DOCUMENTED_CHROME_PROFILE_LIVE_UNVERIFIED"
+    if name in {"codex","antigravity","chromium","chrome","google chrome","edge","safari"}:
         return "APP_WIDE_PROXY_UNVERIFIED_USE_FULL_DEVICE_OR_REVIEW_REMOTE"
     return "APP_PROXY_SUPPORT_UNVERIFIED"
 
@@ -39,7 +41,7 @@ def main():
         if not name or name==":quit":
             raise ValueError
         print("🌐 A — весь компьютер/телефон через WireGuard. Например, браузер и Codex используют VPS.")
-        print("🎯 B — только поддерживаемое приложение через SSH SOCKS5 (не VPN). Например, Firefox через VPS, остальные — напрямую, если проверено.")
+        print("🎯 B — только поддерживаемое приложение через SSH SOCKS5 (не VPN). Например, отдельный Firefox или Chrome через VPS, остальные — напрямую, если проверено.")
         print("🔄 C — нужны оба: настраиваем и проверяем отдельно.")
         choice=input("❓ Введите A, B или C (:quit — выход): ").strip().upper()
         if choice not in {"A","B","C"}:
