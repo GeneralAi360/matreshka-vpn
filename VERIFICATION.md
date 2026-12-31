@@ -1,3 +1,9 @@
+# Проверка v0.4 — draft
+- 113/113 offline tests PASS: 93 предыдущих + 20 диагностика/peer/restore/lab gate. Реальные публичные CLI explain и restore-check проверены на synthetic fixture; status без согласия блокируется, live status NOT_RUN.
+- Изолированный kernel lab: локально wg/iptables отсутствуют, effective capabilities = 0; exit 2 NOT_RUN без opt-in. Добавлен отдельный workflow на draft-ветке и по ручному запуску на disposable Ubuntu runner; настоящий handshake/NAT/firewall/revoke пока NOT_RUN.
+- Источники идей (без копирования кода): [PiVPN](https://docs.pivpn.io/wireguard/) debug/backup, [WireGuard network namespaces](https://www.wireguard.com/netns/), [wg(8)](https://man7.org/linux/man-pages/man8/wg.8.html), [angristan/wireguard-install](https://github.com/angristan/wireguard-install), [wg-easy](https://github.com/wg-easy/wg-easy).
+- Реальный VPS, локальные приложения и браузеры не изменены.
+
 # Проверка v0.3 — 31.12.2026 (draft)
 - Сохранены 63 локальных теста v0.2; добавлены 30 тестов выбора места исполнения и режима, браузера и capability gating, безопасного SSH, launcher и формирования ярлыка. `PYTHONUTF8=1 python -B -m unittest discover -s tests -v` — 93/93 PASS на Linux Python 3.12.16.
 - Два дополнительных регрессионных теста проверяют наличие раздельной инструкции VPS/локальный браузер OAuth и fail-closed теста отдельного профиля Firefox при работающем прямом контрольном браузере. Это проверки документации, не реальная приёмка трафика.

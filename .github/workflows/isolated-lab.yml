@@ -1,0 +1,17 @@
+name: Isolated WireGuard kernel lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/v0.3-dual-mode-shortcuts]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y wireguard-tools iptables iproute2 iputils-ping
+      - run: sudo env MATRESHKA_ISOLATED_LAB=YES python3 -B tests/netns_lab.py

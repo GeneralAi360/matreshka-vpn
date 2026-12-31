@@ -31,3 +31,8 @@ python -B -m unittest discover -s tests -v
 **Ярлык:** нативные ярлыки Windows/macOS без Python; опциональный one-click launch gate A проверяет IPv4 после ручной активации WireGuard, затем просит запуск, не подключает VPN автоматически. Режим B — foreground loopback SSH SOCKS5 с отдельной проверкой приложения.
 
 **Статус v0.3:** лабораторная проверка; реальное применение на VPS, клиентские утечки, kill switch и откат требуют отдельной живой приёмки.
+
+## v0.4 — поддержка и лабораторная проверка
+- [Диагностика/устройства/резервирование](references/maintenance.md): безопасные read-only статусы и offline планы; не автоматическое обслуживание.
+- [Браузер и удалённое исполнение](references/app-proxy.md): отдельные маршруты и проверка egress каждого runtime.
+- Изолированная лаборатория WireGuard: workflow Isolated WireGuard kernel lab на draft-ветке и вручную на выделенном CI runner; `MATRESHKA_ISOLATED_LAB=YES` и root только в disposable среде. На реальном VPS не запускать. Локальный NOT_RUN не является PASS.
