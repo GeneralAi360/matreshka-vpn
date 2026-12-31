@@ -134,4 +134,14 @@ class Shortcut(unittest.TestCase):
         with patch("subprocess.Popen") as popen:
             render("Darwin","/p","/g","/c");popen.assert_not_called()
 
+class SplitPathDocs(unittest.TestCase):
+    def test_remote_and_local_browser_acceptance_independent(self):
+        doc=(Path(__file__).resolve().parents[1]/"references/app-proxy.md").read_text(encoding="utf-8")
+        for expected in ("https://antigravity.google/docs/ssh/", "HTTP/HTTPS-ссылки", "локальную авторизацию OAuth", "`/browser`", "не подключается к Chrome ноутбука", "именно удалённого runtime", "локального браузера по умолчанию", "отдельные PASS/FAIL/BLOCKED/NOT_RUN"):
+            self.assertIn(expected,doc)
+    def test_browser_only_failure_and_direct_control_are_distinct(self):
+        doc=(Path(__file__).resolve().parents[1]/"references/app-proxy.md").read_text(encoding="utf-8")
+        for expected in ("отдельный тестовый профиль Firefox", "новый, некешированный", "обычный браузер остаётся работоспособным и прямым", "ожидается ошибка соединения", "FAIL/LIMITED", "только к проверенному браузерному веб-трафику", "WebRTC/UDP"):
+            self.assertIn(expected,doc)
+
 if __name__=="__main__":unittest.main()
