@@ -133,11 +133,14 @@ def inner(parent):
             cfg.write_text("\n".join([
                 f"Port {server_port}","ListenAddress 8.8.8.8",f"HostKey {hkey}",f"PidFile {ssh_dir/'pid'}",
                 f"AuthorizedKeysFile {auth}",f"AllowUsers {user}","PermitRootLogin no","PasswordAuthentication no",
-                "KbdInteractiveAuthentication no","AuthenticationMethods publickey","UsePAM yes","StrictModes yes",
+                "KbdInteractiveAuthentication no","AuthenticationMethods publickey","UsePAM yes","StrictModes no",
                 "AllowTcpForwarding local","GatewayPorts no","AllowAgentForwarding no","X11Forwarding no","PermitTTY no","MaxSessions 0",
                 f"PermitOpen 127.0.0.1:{web.server_port}","LogLevel ERROR",""
             ]))
             check(run([sshd,"-t","-f",str(cfg)]).returncode==0,"synthetic sshd config")
+            # StrictModes=no is ONLY for the synthetic root-generated temporary auth file
+            # below /tmp (which sshd otherwise rejects as a parent). Client host-key
+            # checking remains strict; never apply this server config on an owner VPS.
             daemon=subprocess.Popen([sshd,"-D","-e","-f",str(cfg)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             client=None
             def wait_port(host,port,process):
@@ -158,7 +161,13 @@ def inner(parent):
                 argv.insert(1,"-vv")
                 with (ssh_dir/"synthetic-trace").open("w") as trace:
                     client=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=trace)
-                    check(wait_port("127.0.0.1",local_port,client),"actual SSH forwarding unavailable")
+                    if not wait_port("127.0.0.1",local_port,client):
+                        # Only synthetic trace; print fixed diagnostic categories, not raw credentials.
+                        trace.flush()
+                        summary=(ssh_dir/"synthetic-trace").read_text()
+                        for category in ("Permission denied","Host key verification failed","Connection refused","Bad configuration option","administratively prohibited","Connection closed","no matching"):
+                            if category.lower() in summary.lower():print("SSH LAB CATEGORY:",category)
+                        raise RuntimeError("actual SSH forwarding unavailable")
                     def ssh_browser(label,path,proxy):
                         profile=t/label
                         launch_flags=flags(profile,local_port)[:-1] if proxy else ["--user-data-dir="+str(profile),"--no-proxy-server"]

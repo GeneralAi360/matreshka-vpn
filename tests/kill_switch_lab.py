@@ -84,7 +84,19 @@ while True:
         physical_control();app_probes(False);assert_only(("lo","wg0"))
         print("KILL LAB endpoint loss: application IPv4/IPv6/UDP blocked, ordinary physical control reachable")
         ipn("mkserver","link","set","wg0","up")
-        app_probes(True)
+        # A server interface restart destroys its previous session keys. Reconnect
+        # the app WireGuard interface inside the still-isolated namespace; never
+        # add the physical interface as fallback.
+        ipn("mkapp","link","set","wg0","down")
+        assert_only(("lo","wg0"));app_probes(False)
+        ipn("mkapp","link","set","wg0","up")
+        ipn("mkapp","route","replace","default","dev","wg0")
+        ipn("mkapp","-6","route","replace","default","dev","wg0")
+        for attempt in range(10):
+            try:app_probes(True);break
+            except RuntimeError:
+                if attempt==9:raise
+                time.sleep(1)
         print("KILL LAB reconnect: dual-stack and UDP restored only via WG")
         ipn("mkapp","link","set","wg0","down")
         app_probes(False);physical_control()
