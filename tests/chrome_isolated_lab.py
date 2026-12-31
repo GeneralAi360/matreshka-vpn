@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 from chrome_profile import flags
+from ssh_access import build as build_ssh
 def check(ok,msg):
     if not ok:raise RuntimeError(msg)
 def run(argv,**kw):
@@ -100,6 +101,81 @@ def inner(parent):
                 proc.terminate()
                 try:proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:proc.kill();proc.wait()
+        def actual_ssh():
+            # This runs only inside the verified empty network namespace.
+            # Temporary host/client keys; no account changes or host sshd config.
+            import pwd
+            user=os.environ.get("SUDO_USER","")
+            sshd=shutil.which("sshd")
+            if not sshd or not user or user=="root" or not Path("/run/sshd").is_dir():
+                print("SSH CHROME LAB NOT_RUN: non-root CI user or isolated sshd prerequisites missing")
+                return
+            try: pwd.getpwnam(user)
+            except KeyError:
+                print("SSH CHROME LAB NOT_RUN: CI username unavailable");return
+            ssh_dir=t/"ssh-lab";ssh_dir.mkdir(mode=0o711)
+            # Permit the non-root isolated runner account to read only synthetic public credentials.
+            t.chmod(0o711)
+            hkey=ssh_dir/"host";ikey=ssh_dir/"identity";auth=ssh_dir/"authorized_keys";known=ssh_dir/"known_hosts"
+            for key in (hkey,ikey):
+                check(run(["ssh-keygen","-q","-t","ed25519","-N","","-f",str(key)]).returncode==0,"lab keygen")
+            auth.write_text(ikey.with_suffix(".pub").read_text());auth.chmod(0o644)
+            def free_port():
+                with socket.socket() as temp:
+                    temp.bind(("127.0.0.1",0));return temp.getsockname()[1]
+            server_port,local_port=free_port(),free_port()
+            while local_port==server_port:local_port=free_port()
+            # Synthetic global-shaped IPv4 inside the isolated loopback ONLY,
+            # so production endpoint validation is exercised without sending packets outside.
+            check(run(["ip","addr","add","8.8.8.8/32","dev","lo"]).returncode==0,"lab alias")
+            known.write_text(f"[8.8.8.8]:{server_port} "+hkey.with_suffix(".pub").read_text())
+            cfg=ssh_dir/"sshd_config"
+            cfg.write_text("\n".join([
+                f"Port {server_port}","ListenAddress 8.8.8.8",f"HostKey {hkey}",f"PidFile {ssh_dir/'pid'}",
+                f"AuthorizedKeysFile {auth}",f"AllowUsers {user}","PermitRootLogin no","PasswordAuthentication no",
+                "KbdInteractiveAuthentication no","AuthenticationMethods publickey","UsePAM yes","StrictModes yes",
+                "AllowTcpForwarding local","GatewayPorts no","AllowAgentForwarding no","X11Forwarding no","PermitTTY no","MaxSessions 0",
+                f"PermitOpen 127.0.0.1:{web.server_port}","LogLevel ERROR",""
+            ]))
+            check(run([sshd,"-t","-f",str(cfg)]).returncode==0,"synthetic sshd config")
+            daemon=subprocess.Popen([sshd,"-D","-e","-f",str(cfg)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            client=None
+            def wait_port(host,port,process):
+                for _ in range(100):
+                    if process.poll() is not None:return False
+                    try:
+                        with socket.create_connection((host,port),timeout=.2):return True
+                    except OSError:time.sleep(.05)
+                return False
+            def stop(process):
+                if process and process.poll() is None:
+                    process.terminate()
+                    try:process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:process.kill();process.wait()
+            try:
+                check(wait_port("8.8.8.8",server_port,daemon),"synthetic sshd listen")
+                argv=build_ssh("8.8.8.8",user,server_port,ikey,known,"proxy",local_port,shutil.which("ssh"))
+                argv.insert(1,"-vv")
+                with (ssh_dir/"synthetic-trace").open("w") as trace:
+                    client=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=trace)
+                    check(wait_port("127.0.0.1",local_port,client),"actual SSH forwarding unavailable")
+                    def ssh_browser(label,path,proxy):
+                        profile=t/label
+                        launch_flags=flags(profile,local_port)[:-1] if proxy else ["--user-data-dir="+str(profile),"--no-proxy-server"]
+                        r=run([chrome,"--headless","--no-sandbox","--disable-gpu","--disable-background-networking","--disable-component-update","--no-first-run","--no-default-browser-check","--dump-dom",*launch_flags,f"http://127.0.0.1:{web.server_port}/{path}"])
+                        return b"MATRESHKA_SYNTHETIC_OK" in r.stdout
+                    check(ssh_browser("ssh-profile","ssh-on",True),"actual OpenSSH dynamic HTTP failed")
+                    stop(client)
+                    check(not ssh_browser("ssh-profile","ssh-down",True),"SSH loss fallback")
+                    check(not any(path=="/ssh-down" for path,_ in seen),"SSH-drop direct origin hit")
+                    check(ssh_browser("ssh-control","ssh-direct",False),"direct control failed")
+                log=(ssh_dir/"synthetic-trace").read_text()
+                check("dynamic request: socks5 host 127.0.0.1" in log,"actual SSH dynamic channel not observed")
+                check(any(path=="/ssh-on" for path,_ in seen),"actual SSH origin missing")
+                print("SSH CHROME LAB PASS: actual OpenSSH pinned host key, dynamic loopback SOCKS, Chrome HTTP, tunnel termination blocks same profile, direct control remains")
+            finally:
+                stop(client);stop(daemon)
+                run(["ip","addr","del","8.8.8.8/32","dev","lo"])
         try:
             devtools()
             check(browser("http-proxied",f"http://vpn.test:{web.server_port}/http-on",True),"HTTP proxy failed")
@@ -120,6 +196,7 @@ def inner(parent):
                 check(browser("http-proxied",f"http://vpn.test:{web.server_port}/restored",True),"proxy restore failed")
                 check(("/restored","127.0.0.2") in seen,"restored request did not traverse proxy")
             finally:restored.shutdown();restored.server_close()
+            actual_ssh()
             print("CHROME LAB PASS: real Chrome HTTP/HTTPS over synthetic SOCKS5, hostname forwarded, proxy-down no direct origin hit, ordinary direct control stays reachable; actual SSH/VPS/DNS/WebRTC/UDP NOT_RUN")
         finally:
             for server in (web,tls):server.shutdown();server.server_close()

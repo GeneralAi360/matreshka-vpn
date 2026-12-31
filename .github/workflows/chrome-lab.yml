@@ -14,4 +14,6 @@ jobs:
         with:
           persist-credentials: false
       - run: google-chrome --version
+      - name: Prepare disposable CI SSH runtime if available
+        run: if [ -x /usr/sbin/sshd ]; then sudo install -d -m 755 /run/sshd; fi
       - run: sudo env MATRESHKA_CHROME_LAB=YES python3 -B tests/chrome_isolated_lab.py

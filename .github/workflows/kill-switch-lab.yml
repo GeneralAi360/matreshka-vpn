@@ -1,0 +1,17 @@
+name: Linux isolated runtime kill switch lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/v0.5-chrome-profile]
+permissions:
+  contents: read
+jobs:
+  kill-switch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y wireguard-tools iproute2 iputils-ping
+      - run: sudo env MATRESHKA_KILL_LAB=YES python3 -B tests/kill_switch_lab.py

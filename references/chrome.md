@@ -1,4 +1,6 @@
 # 🎯 Google Chrome: отдельный браузер через VPS (режим B)
+
+> Строгая приватность: сначала [privacy.md](privacy.md). Локальный AI/браузер входа не запускаются автоматически; до доказанной постоянной блокировки прямого трафика конкретного runtime/ОС не открывать их и не выполнять внешний IP-check. Любой неясный/отрицательный тест — STOP; лабораторный PASS не заменяет живую приёмку.
 💡 Это обычный Chrome в **отдельной папке данных**, а не система целиком. Другой Chrome, Codex, Antigravity и приложения не обязаны использовать VPS. Не обещай универсальное перенаправление процессов или UDP. Для полного VPN (A) Chrome работает как любой другой браузер.
 Официальные источники: [Chromium SOCKS](https://www.chromium.org/developers/design-documents/network-stack/socks-proxy/), [Chromium proxy settings](https://chromium.googlesource.com/chromium/src/+/HEAD/net/docs/proxy.md), [Chrome DevTools и отдельная папка с Chrome 136](https://developer.chrome.com/blog/remote-debugging-port).
 

@@ -35,25 +35,16 @@ def load_config(path,system=None):
         raise Invalid("Desktop gate supported only Windows/macOS")
     return expected,argv
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self,*_args,**_kwargs):
-        return None
-
 def check_ipv4():
-    # Direct HTTPS request from THIS process, never via HTTP(S)_PROXY environment.
-    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect)
-    with opener.open(urllib.request.Request(CHECK,headers={"User-Agent":"Matreshka-VPN-check"}),timeout=8) as r:
-        require(r.geturl()==CHECK,"Unexpected check endpoint")
-        b=r.read(65)
-        require(len(b)<=64,"Unexpected IP check response")
-    return public4(b.decode("ascii").strip())
+    # Historical API retained only to reject a pre-guard public request.
+    raise Invalid("Strict privacy: external check disabled until manual guard acceptance")
 
 def gate(expected,argv,observed,launch):
-    require(observed()==expected,"Exit address mismatch")
-    launch(argv)
+    # Neither a stale proof nor a momentary VPN IP check can authorize launch.
+    raise Invalid("Strict privacy review required; no automatic network check or launch")
 
 def main():
-    p=argparse.ArgumentParser(description="Verify full-device VPN exit before explicitly launching an installed app")
+    p=argparse.ArgumentParser(description="Inspect full-device app config; never launches in strict privacy mode")
     p.add_argument("command",choices=["plan","run"]);p.add_argument("--config",type=Path,required=True)
     p.add_argument("--allow-network-check",action="store_true")
     a=p.parse_args()
@@ -62,17 +53,12 @@ def main():
         if a.command=="plan":
             print(json.dumps({"status":"OFFLINE_LAUNCH_PLAN","network_executed":False,"launch_executed":False}))
             return 0
-        require(a.allow_network_check,"External HTTPS check requires consent")
-        print("Режим A: весь компьютер через VPN. Сначала вручную подключите WireGuard и полностью закройте целевое приложение.")
-        print("Подтвердите, что DNS, IPv6, WebRTC, маршруты и тест разрыва пройдены на этом устройстве; приложение не имеет собственного неподтверждённого прокси.")
-        print("Сейчас выполнится один HTTPS-запрос к api.ipify.org без proxy env. Он видит IP этого процесса; это не гарантия маршрутов приложения.")
-        require(input("Введите ПРОВЕРЕНО для проверки и запуска (иначе отмена): ").strip()=="ПРОВЕРЕНО",
-                "No user verification")
-        def start(cmd):
-            subprocess.Popen(cmd,stdin=subprocess.DEVNULL,shell=False)
-        gate(expected,argv,check_ipv4,start)
-        print(json.dumps({"status":"APP_LAUNCH_REQUESTED_AFTER_IPV4_MATCH","app_egress_proven":False}))
-        return 0
+        # Retain old run command for existing shortcuts; never launch or even
+        # contact an external IP checker. A stale v0.3 shortcut must fail closed.
+        print(json.dumps({"status":"STRICT_PRIVACY_BLOCKED","launch_executed":False,
+                          "launch_authorized":False,"network_executed":False,
+                          "guide":"references/privacy.md"}))
+        return 2
     except (EOFError,KeyboardInterrupt,Invalid,OSError,ValueError,TypeError,UnicodeError,RecursionError,urllib.error.URLError):
         print(json.dumps({"status":"BLOCKED","launch_executed":False}))
         return 2

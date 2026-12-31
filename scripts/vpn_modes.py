@@ -28,7 +28,7 @@ def main():
             remote_name=input("❓ Какое точное приложение/браузер и где его удалённый процесс (VS Code Remote SSH, терминал VPS, другое)? ").strip()
             if not remote_name or remote_name==":quit":
                 raise ValueError
-            print("🖥️ REMOTE. Программа на VPS обычно уже выходит в сеть с сервера. Не направляйте VPS через собственный WireGuard. Нужна проверка egress именно удалённого процесса.")
+            print("🖥️ REMOTE. При строгой приватности предпочтительно исполнение AI на VPS; локальный AI должен оставаться закрытым. Программа на VPS обычно уже выходит в сеть с сервера. Не направляйте VPS через собственный WireGuard. Нужна проверка egress именно удалённого процесса.")
             print(json.dumps({"status":"REMOTE_EGRESS_REVIEW","guide":"references/app-proxy.md",
                               "deployment_authorized":False,"network_executed":False}))
             return 0
@@ -40,8 +40,8 @@ def main():
         name=input("❓ Точное приложение или браузер (Firefox, Codex, Antigravity, Chrome, другое): ").strip()
         if not name or name==":quit":
             raise ValueError
-        print("🌐 A — весь компьютер/телефон через WireGuard. Например, браузер и Codex используют VPS.")
-        print("🎯 B — только поддерживаемое приложение через SSH SOCKS5 (не VPN). Например, отдельный Firefox или Chrome через VPS, остальные — напрямую, если проверено.")
+        print("🌐 A — весь компьютер/телефон через WireGuard. AI закрыт, пока не доказана системная блокировка обхода при обрыве, запуске и перезагрузке.")
+        print("🎯 B — отдельный Firefox/Chrome через SSH SOCKS5 (не VPN). Локальный AI не защищён. Не запускайте его; браузер/вход требуют отдельной приёмки.")
         print("🔄 C — нужны оба: настраиваем и проверяем отдельно.")
         choice=input("❓ Введите A, B или C (:quit — выход): ").strip().upper()
         if choice not in {"A","B","C"}:
