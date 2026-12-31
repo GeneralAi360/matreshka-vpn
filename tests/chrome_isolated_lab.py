@@ -206,7 +206,7 @@ def inner(parent):
                 check(("/restored","127.0.0.2") in seen,"restored request did not traverse proxy")
             finally:restored.shutdown();restored.server_close()
             actual_ssh()
-            print("CHROME LAB PASS: real Chrome HTTP/HTTPS over synthetic SOCKS5, hostname forwarded, proxy-down no direct origin hit, ordinary direct control stays reachable; actual SSH/VPS/DNS/WebRTC/UDP NOT_RUN")
+            print("CHROME LAB PASS: real Chrome HTTP/HTTPS over synthetic SOCKS5, hostname forwarded, proxy-down no direct origin hit, ordinary direct control stays reachable; production SSH/VPS/DNS/WebRTC/UDP NOT_RUN")
         finally:
             for server in (web,tls):server.shutdown();server.server_close()
     return 0

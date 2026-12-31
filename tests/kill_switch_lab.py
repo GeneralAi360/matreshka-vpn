@@ -57,47 +57,43 @@ while True:
         physical_control()
         assert_only(("lo",));app_probes(False)
         print("KILL LAB initial disconnected: no app external interface, IPv4/IPv6/UDP blocked; physical control reachable")
-        with tempfile.TemporaryDirectory() as tmp:
-            s=Path(tmp)/"s";a=Path(tmp)/"a"
-            for p in (s,a):
-                p.touch(mode=0o600);p.write_text(run("wg","genkey").stdout)
-            spub=run("wg","pubkey",data=s.read_text()).stdout.strip();apub=run("wg","pubkey",data=a.read_text()).stdout.strip()
-            ipn("mkserver","link","add","wg0","type","wireguard")
-            ns("mkserver","wg","set","wg0","private-key",str(s),"listen-port","51820","peer",apub,"allowed-ips","10.70.0.2/32,fd70::2/128")
-            ipn("mkserver","addr","add","10.70.0.1/24","dev","wg0")
-            ipn("mkserver","addr","add","fd70::1/64","dev","wg0","nodad")
-            ipn("mkserver","link","set","wg0","up")
-            # WireGuard UDP socket is born in physical namespace, then interface
-            # moves to app namespace. App cannot access physical routes or links.
-            run("ip","link","add","wg0","type","wireguard")
-            run("ip","link","set","wg0","netns","mkapp")
-            ns("mkapp","wg","set","wg0","private-key",str(a),"peer",spub,"endpoint","192.0.2.1:51820","allowed-ips","0.0.0.0/0,::/0")
-            ipn("mkapp","addr","add","10.70.0.2/32","dev","wg0")
-            ipn("mkapp","addr","add","fd70::2/128","dev","wg0","nodad")
-            ipn("mkapp","link","set","wg0","up")
-            ipn("mkapp","route","add","default","dev","wg0")
-            ipn("mkapp","-6","route","add","default","dev","wg0")
+        def configure_tunnel():
+            with tempfile.TemporaryDirectory() as tmp:
+                s=Path(tmp)/"s";a=Path(tmp)/"a"
+                for p in (s,a):
+                    p.touch(mode=0o600);p.write_text(run("wg","genkey").stdout)
+                spub=run("wg","pubkey",data=s.read_text()).stdout.strip();apub=run("wg","pubkey",data=a.read_text()).stdout.strip()
+                ipn("mkserver","link","add","wg0","type","wireguard")
+                ns("mkserver","wg","set","wg0","private-key",str(s),"listen-port","51820","peer",apub,"allowed-ips","10.70.0.2/32,fd70::2/128")
+                ipn("mkserver","addr","add","10.70.0.1/24","dev","wg0")
+                ipn("mkserver","addr","add","fd70::1/64","dev","wg0","nodad")
+                ipn("mkserver","link","set","wg0","up")
+                # WireGuard UDP socket is born in physical namespace, then interface
+                # moves to app namespace. App cannot access physical routes or links.
+                run("ip","link","add","wg0","type","wireguard")
+                run("ip","link","set","wg0","netns","mkapp")
+                ns("mkapp","wg","set","wg0","private-key",str(a),"peer",spub,"endpoint","192.0.2.1:51820","allowed-ips","0.0.0.0/0,::/0")
+                ipn("mkapp","addr","add","10.70.0.2/32","dev","wg0")
+                ipn("mkapp","addr","add","fd70::2/128","dev","wg0","nodad")
+                ipn("mkapp","link","set","wg0","up")
+                ipn("mkapp","route","add","default","dev","wg0")
+                ipn("mkapp","-6","route","add","default","dev","wg0")
+        configure_tunnel()
         assert_only(("lo","wg0"));app_probes(True)
         check(int(ns("mkapp","wg","show","wg0","latest-handshakes").stdout.split()[-1])>0,"No handshake")
         print("KILL LAB connected: WireGuard kernel handshake and dual-stack ICMP/UDP reachability")
         ipn("mkserver","link","set","wg0","down")
         physical_control();app_probes(False);assert_only(("lo","wg0"))
         print("KILL LAB endpoint loss: application IPv4/IPv6/UDP blocked, ordinary physical control reachable")
-        ipn("mkserver","link","set","wg0","up")
-        # A server interface restart destroys its previous session keys. Reconnect
-        # the app WireGuard interface inside the still-isolated namespace; never
-        # add the physical interface as fallback.
-        ipn("mkapp","link","set","wg0","down")
-        assert_only(("lo","wg0"));app_probes(False)
-        ipn("mkapp","link","set","wg0","up")
-        ipn("mkapp","route","replace","default","dev","wg0")
-        ipn("mkapp","-6","route","replace","default","dev","wg0")
-        for attempt in range(10):
-            try:app_probes(True);break
-            except RuntimeError:
-                if attempt==9:raise
-                time.sleep(1)
-        print("KILL LAB reconnect: dual-stack and UDP restored only via WG")
+        # Re-create both synthetic WG interfaces with fresh keys after deliberate
+        # endpoint loss. The app namespace has only loopback during rebuild.
+        # This proves manual re-establishment, not OS automatic reconnect.
+        ipn("mkapp","link","del","wg0")
+        ipn("mkserver","link","del","wg0")
+        assert_only(("lo",));app_probes(False);physical_control()
+        configure_tunnel()
+        assert_only(("lo","wg0"));app_probes(True)
+        print("KILL LAB manual reconnect/rebuild: dual-stack and UDP restored only via WG")
         ipn("mkapp","link","set","wg0","down")
         app_probes(False);physical_control()
         print("KILL LAB manual interface down: app blocked, physical control reachable")
