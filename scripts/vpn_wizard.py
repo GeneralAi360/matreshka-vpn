@@ -12,7 +12,7 @@ class Stop(Exception):
     pass
 
 def ask(prompt, default=None):
-    value = input(prompt + (f" [{default}]" if default is not None else "") + ": ").strip()
+    value = input("❓ " + prompt + (f" [{default}]" if default is not None else "") + ": ").strip()
     if value == ":quit":
         raise Stop("CANCELLED")
     return value if value or default is None else str(default)
@@ -24,14 +24,14 @@ def yes(prompt):
             return True
         if value in ("нет", "no", "n", "н"):
             return False
-        print("Ответьте да или нет. :quit — остановить.", file=sys.stderr)
+        print("⚠️ Ответьте да или нет. :quit — остановить.", file=sys.stderr)
 
 def validate(prompt, func, default=None):
     while True:
         try:
             return func(ask(prompt, default))
         except (Invalid, ValueError, TypeError):
-            print("Значение не подходит. Повторите; :quit — остановить.", file=sys.stderr)
+            print("⚠️ Значение не подходит. Повторите; :quit — остановить.", file=sys.stderr)
 
 def integer(value, low, high):
     if not value.isascii() or not value.isdecimal() or len(value)>6 or not low<=int(value)<=high:
@@ -84,8 +84,9 @@ def main():
     parser=argparse.ArgumentParser(description="Пошаговый VPN-опрос, без подключения к VPS")
     parser.add_argument("--output",type=Path,help="Необязательный новый файл с публичными параметрами")
     args=parser.parse_args()
-    print("МАТРЁШКА VPN | личный WireGuard на своём VPS. :quit — остановить.")
-    print("Не вводите пароли, приватные ключи, QR, токены. Только публичные параметры.")
+    print("🌐 МАТРЁШКА VPN | Весь интернет через свой VPS. :quit — остановить.")
+    print("💡 Например, браузер и Codex выходят с адреса VPS при подтверждённых маршрутах.")
+    print("⚠️ Не вводите пароли, приватные ключи, QR, токены. Только публичные параметры.")
     try:
         if not yes("Уже есть собственный VPS и работает административный SSH"):
             raise Stop("NEED_VPS_SETUP")
@@ -95,7 +96,7 @@ def main():
             raise Stop("RECOVERY_REQUIRED")
         endpoint=validate("Публичный IPv4 VPS, подтверждённый в кабинете",public4)
         port=validate("Свободный UDP-порт после диагностики",lambda v:integer(v,1024,65535),51820)
-        print("Сверьте маршруты сервера, локальные сети всех устройств и служебные подсети. Default routes не включайте.")
+        print("🔹 Сверьте маршруты сервера, локальные сети всех устройств и служебные подсети. Default routes не включайте.")
         if not yes("Список сетей сверён по фактическим маршрутам"):
             raise Stop("NETWORK_INVENTORY_REQUIRED")
         existing=validate("Существующие сети CIDR через запятую (пусто, если нет)",nets)
@@ -106,12 +107,12 @@ def main():
         if not yes("Согласен: в этом профиле весь IPv4 идёт через VPS, IPv6 интернет намеренно блокируется"):
             raise Stop("IPV6_PROFILE_DECLINED")
         resolver=validate("Выбранные публичные DNS IPv4 через запятую",dns)
-        print("Создайте ключи на соответствующих устройствах (references/server.md, references/clients.md).")
+        print("🔹 Создайте ключи на соответствующих устройствах (references/server.md, references/clients.md).")
         server=validate("Только публичный ключ сервера",key)
         devices=[]
         count=validate("Сколько устройств (1–50; начните с одного)",lambda v:integer(v,1,50),1)
         for i in range(count):
-            print(f"Устройство {i+1}/{count}")
+            print(f"🔹 Устройство {i+1}/{count}")
             name=validate("Имя латиницей, без пробелов",label,f"device-{i+1}")
             while name in {d["name"] for d in devices}:
                 name=validate("Имя уже занято, выберите другое",label)
@@ -132,7 +133,7 @@ def main():
                 fd.write("\n")
             print("Сохранены публичные параметры в новом файле. Не публикуйте адрес сервера без необходимости.")
         print(json.dumps(plan(data),ensure_ascii=False,indent=2))
-        print("Следующий шаг: проверьте сервер и подготовьте кандидаты по references/server.md. Это НЕ разрешение на применение.")
+        print("✅ План проверен офлайн. Следующий шаг: проверьте сервер и подготовьте кандидаты по references/server.md. Это НЕ разрешение на применение.")
         return 0
     except Stop as exc:
         print(json.dumps({"status":str(exc),"deployment_authorized":False,"live_checks":"NOT_RUN"}))
