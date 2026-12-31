@@ -6,3 +6,6 @@ __pycache__/
 vpn-public*.json
 stage/
 .env
+launcher*.json
+*.local.cmd
+*.local.command

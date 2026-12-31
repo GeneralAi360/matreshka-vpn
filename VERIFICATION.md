@@ -1,3 +1,20 @@
+# Проверка v0.4 — draft
+- 113/113 offline tests PASS: 93 предыдущих + 20 диагностика/peer/restore/lab gate. Реальные публичные CLI explain и restore-check проверены на synthetic fixture; status без согласия блокируется, live status NOT_RUN.
+- Изолированный kernel lab: локально wg/iptables отсутствуют, effective capabilities = 0; exit 2 NOT_RUN без opt-in. Добавлен отдельный workflow на draft-ветке и по ручному запуску на disposable Ubuntu runner; настоящий handshake/NAT/firewall/revoke пока NOT_RUN.
+- Источники идей (без копирования кода): [PiVPN](https://docs.pivpn.io/wireguard/) debug/backup, [WireGuard network namespaces](https://www.wireguard.com/netns/), [wg(8)](https://man7.org/linux/man-pages/man8/wg.8.html), [angristan/wireguard-install](https://github.com/angristan/wireguard-install), [wg-easy](https://github.com/wg-easy/wg-easy).
+- Реальный VPS, локальные приложения и браузеры не изменены.
+
+# Проверка v0.3 — 31.12.2026 (draft)
+- Сохранены 63 локальных теста v0.2; добавлены 30 тестов выбора места исполнения и режима, браузера и capability gating, безопасного SSH, launcher и формирования ярлыка. `PYTHONUTF8=1 python -B -m unittest discover -s tests -v` — 93/93 PASS на Linux Python 3.12.16.
+- Два дополнительных регрессионных теста проверяют наличие раздельной инструкции VPS/локальный браузер OAuth и fail-closed теста отдельного профиля Firefox при работающем прямом контрольном браузере. Это проверки документации, не реальная приёмка трафика.
+- Реальный OpenSSH `ssh -G` локально разобрал оба кандидата: strict host-key checking, только 127.0.0.1:1080 для dynamic forwarding, отсутствие запуска соединения. Команды SSH `probe` и `proxy` не выполнялись против реальных адресов.
+- Проверка режима Firefox SOCKS5 основана на встроенных официальных параметрах; для Codex/Antigravity/Chrome/Edge/Safari режим прокси без дополнительной проверки блокируется. Remote mode не перенастраивает VPS. 
+- Launcher: тесты проверили отказ при несовпадении IP, запрещённый APP mode, запрет сети без разрешения, dry-run, quoting/инъекции, отсутствие запуска при генерации. Реальный внешний запрос, VPN подключение, GUI/браузер и ярлыки на физических Windows/macOS НЕ проверялись. Внешний IP одного процесса не доказывает egress приложения и не заменяет приёмку DNS/IPv6/WebRTC.
+- SKILL quick_validate — PASS. Реальный Codex app-server skills/list в отдельном git-проекте и новом CODEX_HOME: name=matreshka-vpn, scope=repo, enabled=true. 
+- Официальные документы: [OpenSSH](https://man.openbsd.org/ssh), [Firefox proxy](https://firefox-admin-docs.mozilla.org/reference/policies/proxy/), [Codex config](https://developers.openai.com/codex/config-reference), [Antigravity settings](https://antigravity.google/docs/settings/), [Antigravity Remote SSH](https://antigravity.google/docs/ssh/), [Windows shortcuts](https://support.microsoft.com/en-us/accessibility/windows/use-a-screen-reader-to-explore-and-navigate-the-start-menu-in-windows), [Apple aliases](https://support.apple.com/guide/mac-help/create-and-remove-aliases-on-mac-mchlp1046/mac).
+- Никакой реальный сервер, приложение или системная настройка пользователя во время проверки не изменены. CI и физические устройства/сервер — отдельная приёмка, не production release.
+
+## История v0.2
 # Проверка v0.2 — 31.12.2026
 
 ## Выполнено
