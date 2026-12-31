@@ -1,0 +1,33 @@
+{
+  "environment": "synthetic",
+  "endpoint": "203.0.113.10",
+  "udp_port": 51820,
+  "tunnel_ipv4": "10.72.19.0/24",
+  "tunnel_ipv6": "fd12:3456:789a:1::/64",
+  "existing_networks": [
+    "192.168.1.0/24",
+    "172.17.0.0/16"
+  ],
+  "dns_ipv4": [
+    "1.1.1.1",
+    "9.9.9.9"
+  ],
+  "server_public_key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+  "devices": [
+    {
+      "name": "laptop",
+      "os": "windows",
+      "slot": 2,
+      "public_key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+    },
+    {
+      "name": "phone",
+      "os": "android",
+      "slot": 3,
+      "public_key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+    }
+  ],
+  "ipv6_policy": "block-egress",
+  "recovery_console": true,
+  "firewall": "ufw"
+}
