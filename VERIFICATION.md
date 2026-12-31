@@ -1,3 +1,16 @@
+# Проверка v0.6 strict privacy — draft
+- 140/140 offline tests PASS (122 предыдущих + 18 strict privacy tests). Каждый канал в каждом локальном AI/браузерном состоянии испытан негативным сценарием, APP не разрешает локальный AI, REMOTE требует собственный runtime и отдельный browser guard. Синтетические/неполные evidence блокируются; даже полный self-report не авторизует запуск.
+- Старый launch_gate run всегда блокируется; ни реальный внешний запрос, ни subprocess launch не могут быть вызваны через gate. Новый shortcut только plan.
+- Добавлен реальный OpenSSH dynamic-forwarding шаг в изолированный Chrome CI с временными ключами, pinned host, отдельным непривилегированным CI-пользователем, при отсутствии prerequisites — NOT_RUN. Итоги нового CI по SHA/логу; это не реальный VPS.
+- Добавлена отдельная Linux namespace kill switch лаборатория: фактический kernel tunnel, IPv4/IPv6/UDP, initial disconnected, endpoint drop/reconnect, manual down/remove и direct control. Локально NOT_RUN, CI доказательство только по логу SHA. Production persistence/reboot/sleep не доказаны.
+- Реальные OS kill switch, исходные IP/DNS/IPv6/UDP/WebRTC, физические устройства и production AI runtime NOT_RUN: проверка кода и лаборатория не доказывают непрерывную защиту оператора.
+- Ранние записи ниже — история прошлых версий, старый автоматический launcher больше не действует.
+
+# Проверка v0.5 — draft
+- Offline: 122 теста PASS (113 из v0.4, 9 добавлено Chrome). CLI выбора, план и создание отдельной папки, запреты автозапуска/DevTools флагов.
+- Реальный Chrome lab запускается на отдельном CI runner и не использует внешнюю сеть: синтетические HTTP/HTTPS, hostname в SOCKS, прямой контроль и no fallback, восстановление, отдельная CDP localhost сессия. Локально NOT_RUN: нет root/caps для namespace. Итоги CI проверять по SHA/логу.
+- Реальные SSH/VPS, внешний IP, DNS, IPv6/WebRTC/UDP, физические Windows/macOS/Linux Chrome, production CDP/Playwright NOT_RUN.
+
 # Проверка v0.4 — draft
 - 113/113 offline tests PASS: 93 предыдущих + 20 диагностика/peer/restore/lab gate. Реальные публичные CLI explain и restore-check проверены на synthetic fixture; status без согласия блокируется, live status NOT_RUN.
 - Изолированный kernel lab: локально wg/iptables отсутствуют, effective capabilities = 0; exit 2 NOT_RUN без opt-in. Добавлен отдельный workflow на draft-ветке и по ручному запуску на disposable Ubuntu runner; настоящий handshake/NAT/firewall/revoke пока NOT_RUN.

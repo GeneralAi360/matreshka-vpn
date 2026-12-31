@@ -25,7 +25,7 @@ class Modes(unittest.TestCase):
     def test_antigravity_blocked(self):
         r=self.call(["L","macos","Antigravity","B"]);self.assertEqual(r.returncode,2)
     def test_other_browser_blocked(self):
-        r=self.call(["L","windows","Chrome","B"]);self.assertEqual(r.returncode,2)
+        r=self.call(["L","windows","Edge","B"]);self.assertEqual(r.returncode,2)
         self.assertEqual(app_support("Firefox","android"),"APP_PROXY_SUPPORT_UNVERIFIED")
     def test_full_handoff(self):
         r=self.call(["L","macos","Safari","A","нет"]);self.assertEqual(r.returncode,2)
@@ -102,9 +102,10 @@ class Launch(unittest.TestCase):
         launched=[]
         with self.assertRaises(Invalid):gate("8.8.8.8",["test"],lambda:"1.1.1.1",launched.append)
         self.assertEqual(launched,[])
-    def test_gate_match_calls_exactly_once(self):
-        launched=[];gate("8.8.8.8",["test"],lambda:"8.8.8.8",launched.append)
-        self.assertEqual(launched,[["test"]])
+    def test_gate_match_also_blocks(self):
+        launched=[]
+        with self.assertRaises(Invalid):gate("8.8.8.8",["test"],lambda:"8.8.8.8",launched.append)
+        self.assertEqual(launched,[])
     def test_ui_plan_no_network(self):
         import launch_gate
         self.load()
@@ -119,14 +120,14 @@ class Launch(unittest.TestCase):
 class Shortcut(unittest.TestCase):
     def test_windows_quoting(self):
         s=render("Windows","C:/Program Files/Python/python.exe","C:/app/launch_gate.py","C:/Desktop/launcher.local.json")
-        self.assertIn('"C:/Program Files/Python/python.exe"',s);self.assertIn("run --config",s)
+        self.assertIn('"C:/Program Files/Python/python.exe"',s);self.assertIn("plan --config",s)
         self.assertNotIn("WireGuard.exe",s);self.assertNotIn("password",s)
     def test_windows_injection(self):
         for p in ["C:/bad%PATH%.exe","C:/x&y.exe",'C:/x"y.exe',"C:/x\n.exe","C:/тест.exe"]:
             with self.subTest(p=p),self.assertRaises(Invalid):render("Windows",p,"gate","cfg")
     def test_mac_quoting(self):
         s=render("Darwin","/space path/python","/path/o'neil/gate.py","/desktop/config.json")
-        self.assertIn("#!/bin/sh\nexec ",s);self.assertIn("run --config",s)
+        self.assertIn("#!/bin/sh\nexec ",s);self.assertIn("plan --config",s)
         subprocess.run(["sh","-n"],input=s,text=True,check=True) if shutil.which("sh") else None
     def test_newline_reject(self):
         with self.assertRaises(Invalid):render("Darwin","/bad\npath","gate","cfg")

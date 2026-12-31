@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a new local .cmd/.command for the full-device launch gate. Never execute it."""
+"""Create a new local review-only .cmd/.command. Never launch the target."""
 import argparse
 import os
 import platform
@@ -16,10 +16,10 @@ def render(system,python,gate,config):
         # cmd.exe expansion is dangerous even within quotes; reject special and non-ASCII paths.
         require(all(v.isascii() and not any(c in v for c in ('"','%','!','&','|','<','>','^','(',')')) for v in values),
                 "Use native GUI shortcut for special characters or non-ASCII paths")
-        cmd=" ".join('"'+v+'"' for v in values[:2])+' run --config "'+values[2]+'" --allow-network-check'
+        cmd=" ".join('"'+v+'"' for v in values[:2])+' plan --config "'+values[2]+'"'
         return "@echo off\r\n"+cmd+"\r\nif errorlevel 1 pause\r\n"
     if system=="Darwin":
-        cmd=" ".join(shlex.quote(v) for v in values[:2])+" run --config "+shlex.quote(values[2])+" --allow-network-check"
+        cmd=" ".join(shlex.quote(v) for v in values[:2])+" plan --config "+shlex.quote(values[2])+""
         return "#!/bin/sh\nexec "+cmd+"\n"
     raise Invalid("Unsupported shortcut OS")
 
