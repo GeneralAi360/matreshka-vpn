@@ -4,6 +4,7 @@ import ipaddress
 import json
 import subprocess
 import sys
+import time
 
 from device_check import command, guard, topology
 from vpn_plan import require
@@ -40,6 +41,15 @@ def recover(gateway):
                 command("ip", family, "route", "add", "default", "dev", "wg0")
         unchanged()
         command("ping", "-I", "wg0", "-c", "1", "-W", "2", str(address))
+        for _ in range(30):
+            info = json.loads(command("ip", "-j", "addr", "show", "dev", "wg0"))[0]["addr_info"]
+            families = {a["family"] for a in info if a["scope"] == "global"
+                        and not a.get("tentative") and not a.get("dadfailed")}
+            if families == {"inet","inet6"}:
+                break
+            time.sleep(0.1)
+        else:
+            raise ValueError("Missing address after reactivation")
         require(guard() == identity, "Peer changed")
         unchanged()
     except (Exception, KeyboardInterrupt):
@@ -59,7 +69,7 @@ def main():
         print("RECOVERING", file=sys.stderr, flush=True)
         recover(sys.stdin.readline(64).strip())
         state = "TUNNEL_RESTORED_RECHECK_REQUIRED"
-    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError, KeyboardInterrupt):
+    except (OSError, ValueError, TypeError, KeyError, IndexError, subprocess.SubprocessError, KeyboardInterrupt):
         pass
     print(json.dumps(dict(status=state, launch_authorized=False, egress="NOT_RUN")))
     return 2 if state == "BLOCKED" else 0

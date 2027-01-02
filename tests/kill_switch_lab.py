@@ -19,7 +19,7 @@ def inner(parent):
     addresses=("198.51.100.99","fd99::99")
     def ping_app(addr,expected):
         actual=ns("mkapp","ping","-c","1","-W","1",addr,ok=False).returncode==0
-        check(actual==expected,"App ping differs from expected state")
+        check(actual==expected,"App ping differs from expected state "+("v6" if ":" in addr else "v4"))
     def physical_control():
         for addr in addresses:run("ping","-c","1","-W","2",addr)
     def assert_only(links):
@@ -121,6 +121,8 @@ table inet matreshka {
         assert_only(("lo","wg0"));app_probes(True)
         verify_guard(True)
         print("KILL LAB manual reconnect/rebuild: dual-stack and UDP restored only via WG")
+        # Keep the test ULA when Linux tears down IPv6 state on link-down.
+        ns("mkapp","sysctl","-qw","net.ipv6.conf.wg0.keep_addr_on_down=1")
         ipn("mkapp","link","set","wg0","down")
         app_probes(False);physical_control()
         print("KILL LAB manual interface down: app blocked, physical control reachable")
@@ -130,6 +132,8 @@ table inet matreshka {
                            data=gateway+"\n", ok=False)
             check(json.loads(restored.stdout)["status"] == expected, "Recovery status mismatch")
             verify_guard(expected != "BLOCKED")
+            if expected != "BLOCKED":
+                time.sleep(2)  # allow IPv6 duplicate-address detection after reactivation
             app_probes(expected != "BLOCKED")
             print("KILL LAB recovery", expected)
         ipn("mkapp","link","del","wg0");assert_only(("lo",));app_probes(False)
