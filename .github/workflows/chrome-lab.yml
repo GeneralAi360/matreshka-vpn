@@ -2,7 +2,7 @@ name: Isolated Chrome SOCKS lab
 on:
   workflow_dispatch:
   push:
-    branches: [feat/v0.5-chrome-profile]
+    branches: [feat/device-readiness, feat/v0.5-chrome-profile]
 permissions:
   contents: read
 jobs:

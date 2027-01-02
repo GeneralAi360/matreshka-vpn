@@ -9,3 +9,4 @@ stage/
 launcher*.json
 *.local.cmd
 *.local.command
+matreshka-*.local/

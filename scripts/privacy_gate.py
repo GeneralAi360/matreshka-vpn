@@ -43,7 +43,8 @@ def review(d):
     if ai=="remote" and mode!="REMOTE":b.append("REMOTE_MODE_REQUIRED")
     if mode=="ALL" and browser not in {"ALL","NONE"}:b.append("ALL_BROWSER_ROUTE_REQUIRED")
     if mode=="APP" and browser!="APP":b.append("APP_BROWSER_ROUTE_REQUIRED")
-    if ai=="local" or browser=="ALL":
+    if mode=="ALL" and ai=="none" and browser=="NONE":b.append("NO_RUNTIME")
+    if mode=="ALL" or browser=="ALL":
         if d["system_guard"]!="PASS":b.append("SYSTEM_KILL_SWITCH_UNVERIFIED")
     if browser=="APP" and d["browser_guard"]!="PASS":b.append("BROWSER_PROCESS_GUARD_UNVERIFIED")
     if ai=="local":matrix(d["ai_checks"],STATES,CHANNELS,"AI",b)
@@ -54,7 +55,8 @@ def review(d):
     else:require(d["remote_checks"]=={},"Unexpected remote matrix")
     # Supplied evidence is unauthenticated. Even all PASS is a manual-review candidate,
     # not an enforcement mechanism, not a permission and not launch authorization.
-    return {"status":"BLOCKED" if b else "MANUAL_REVIEW_ONLY",
+    return {"schema":"matreshka.readiness.v1","mode":mode,"readiness":"BLOCKED" if b else "MANUAL_REVIEW_ONLY",
+            "status":"BLOCKED" if b else "MANUAL_REVIEW_ONLY",
             "blockers":b,"actual_privacy_proven":False,"launch_authorized":False,
             "launch_executed":False,"network_executed":False,"firewall_mutation":False,
             "note":"Confirm live enforcement on exact device/runtime; no automatic launch."}
