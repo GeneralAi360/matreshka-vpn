@@ -20,14 +20,20 @@ def command(*args):
                           timeout=4, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}).stdout
 
 
-def guard():
+def topology():
     require(sys.platform == "linux" and not os.path.samefile(
         "/proc/self/ns/net", "/proc/1/ns/net"), "Dedicated netns required")
     links = json.loads(command("ip", "-j", "-d", "link"))
     require({x["ifname"] for x in links} == {"lo", "wg0"}, "Additional link")
     lo, wg = sorted(links, key=lambda x: x["ifname"])
-    require("LOOPBACK" in lo["flags"] and "UP" in wg["flags"]
+    require("LOOPBACK" in lo["flags"]
             and wg["linkinfo"]["info_kind"] == "wireguard", "Unexpected link")
+    return wg
+
+
+def guard():
+    wg = topology()
+    require("UP" in wg["flags"], "Tunnel down")
     for family in ("-4", "-6"):
         routes = json.loads(command("ip", family, "-j", "route", "show", "default"))
         require(len(routes) == 1 and routes[0]["dev"] == "wg0", "Missing default")

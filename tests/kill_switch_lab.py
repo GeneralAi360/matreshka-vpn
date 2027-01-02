@@ -124,6 +124,14 @@ table inet matreshka {
         ipn("mkapp","link","set","wg0","down")
         app_probes(False);physical_control()
         print("KILL LAB manual interface down: app blocked, physical control reachable")
+        tool = str(Path(device).with_name("recover_namespace.py"))
+        for gateway, expected in (("10.70.0.123", "BLOCKED"), ("10.70.0.1", "TUNNEL_RESTORED_RECHECK_REQUIRED")):
+            restored = run("ip","netns","exec","mkapp",sys.executable,tool,"--restore-wg0",
+                           data=gateway+"\n", ok=False)
+            check(json.loads(restored.stdout)["status"] == expected, "Recovery status mismatch")
+            verify_guard(expected != "BLOCKED")
+            app_probes(expected != "BLOCKED")
+            print("KILL LAB recovery", expected)
         ipn("mkapp","link","del","wg0");assert_only(("lo",));app_probes(False)
         print("KILL LAB interface removed: application remains disconnected; persistent OS reboot/sleep/GUI/AI/browser-WebRTC/system-DNS NOT_RUN")
         print("KILL SWITCH LAB PASS: real Linux isolated runtime topology; not a whole-device or physical-client guarantee")
