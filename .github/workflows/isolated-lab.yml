@@ -2,7 +2,7 @@ name: Isolated WireGuard kernel lab
 on:
   workflow_dispatch:
   push:
-    branches: [feat/v0.3-dual-mode-shortcuts]
+    branches: [feat/device-readiness, feat/v0.3-dual-mode-shortcuts]
 permissions:
   contents: read
 jobs:

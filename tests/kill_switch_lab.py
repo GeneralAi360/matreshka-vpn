@@ -19,16 +19,31 @@ def inner(parent):
     addresses=("198.51.100.99","fd99::99")
     def ping_app(addr,expected):
         actual=ns("mkapp","ping","-c","1","-W","1",addr,ok=False).returncode==0
-        check(actual==expected,"App ping differs from expected state")
+        check(actual==expected,"App ping differs from expected state "+("v6" if ":" in addr else "v4"))
     def physical_control():
         for addr in addresses:run("ping","-c","1","-W","2",addr)
     def assert_only(links):
         actual={x["ifname"] for x in json.loads(ipn("mkapp","-j","link","show").stdout)}
         check(actual==set(links),"App namespace has unintended interface")
+    helper = str(Path(__file__).with_name("lab_datagrams.py").resolve())
+    device = str(Path(__file__).resolve().parents[1] / "scripts/device_check.py")
     def udp(addr,expected):
-        code="import socket,sys; a=sys.argv[1]; s=socket.socket(socket.AF_INET6 if ':' in a else socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(1.0); s.sendto(b'guard-test',(a,5353)); assert s.recv(128)==b'guard-test'"
-        actual=ns("mkapp",sys.executable,"-c",code,addr,ok=False).returncode==0
-        check(actual==expected,"App UDP differs from expected state")
+        ns("mkapp",sys.executable,helper,addr,"up" if expected else "down")
+    def verify_guard(expected):
+        result = ns("mkapp",sys.executable,device,ok=False)
+        check(result.returncode == (0 if expected else 2), "Guard exit")
+        check(json.loads(result.stdout)["guard"] == ("PASS" if expected else "FAIL"), "Guard state")
+    # Install before any app link exists. Survives link removal and recreation.
+    run("ip","netns","exec","mkapp","nft","-f","-",data="""
+table inet matreshka {
+ chain output {
+  type filter hook output priority 0; policy drop;
+  oifname { "lo", "wg0" } accept
+  counter drop
+ }
+}
+""")
+    verify_guard(False)
     def app_probes(expected):
         for addr in addresses:ping_app(addr,expected);udp(addr,expected)
     udp_server=None
@@ -45,14 +60,7 @@ def inner(parent):
         ipn("mkserver","addr","add","fd99::99/128","dev","lo","nodad")
         run("ip","route","add","198.51.100.99/32","via","192.0.2.1")
         run("ip","-6","route","add","fd99::99/128","via","fdbe::1")
-        code="""import socket,select
-s4=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s4.bind(('198.51.100.99',5353))
-s6=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM);s6.bind(('fd99::99',5353))
-while True:
-    for s in select.select([s4,s6],[],[])[0]:
-        b,a=s.recvfrom(128);s.sendto(b,a)
-"""
-        udp_server=subprocess.Popen(["ip","netns","exec","mkserver",sys.executable,"-c",code],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        udp_server=subprocess.Popen(["ip","netns","exec","mkserver",sys.executable,helper,"serve"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         time.sleep(.3);check(udp_server.poll() is None,"UDP server unavailable")
         physical_control()
         assert_only(("lo",));app_probes(False)
@@ -81,6 +89,24 @@ while True:
         configure_tunnel()
         assert_only(("lo","wg0"));app_probes(True)
         check(int(ns("mkapp","wg","show","wg0","latest-handshakes").stdout.split()[-1])>0,"No handshake")
+        verify_guard(True)
+        # A newly attached real veth with a more specific route must be dropped.
+        ipn("mkapp","link","add","other","type","veth","peer","name","alt")
+        ipn("mkapp","link","set","alt","netns","mkserver")
+        for name,dev,last in (("mkapp","other","2"),("mkserver","alt","1")):
+            ipn(name,"addr","add","192.0.2.4"+last+"/30","dev",dev)
+            ipn(name,"addr","add","fd42::"+last+"/64","dev",dev,"nodad")
+            ipn(name,"link","set",dev,"up")
+        verify_guard(False)
+        ipn("mkapp","route","add",addresses[0]+"/32","via","192.0.2.41")
+        ipn("mkapp","-6","route","add",addresses[1]+"/128","via","fd42::1")
+        app_probes(False)
+        import re
+        check(re.search(r"counter packets [1-9]", ns("mkapp","nft","list","table","inet","matreshka").stdout), "No drops")
+        ipn("mkapp","link","del","other")
+        app_probes(True)
+        verify_guard(True)
+        print("KILL LAB interface change: nft drop, DNS/UDP/STUN checked, WG restored")
         print("KILL LAB connected: WireGuard kernel handshake and dual-stack ICMP/UDP reachability")
         ipn("mkserver","link","set","wg0","down")
         physical_control();app_probes(False);assert_only(("lo","wg0"))
@@ -93,19 +119,32 @@ while True:
         assert_only(("lo",));app_probes(False);physical_control()
         configure_tunnel()
         assert_only(("lo","wg0"));app_probes(True)
+        verify_guard(True)
         print("KILL LAB manual reconnect/rebuild: dual-stack and UDP restored only via WG")
+        # Keep the test ULA when Linux tears down IPv6 state on link-down.
+        ns("mkapp","sysctl","-qw","net.ipv6.conf.wg0.keep_addr_on_down=1")
         ipn("mkapp","link","set","wg0","down")
         app_probes(False);physical_control()
         print("KILL LAB manual interface down: app blocked, physical control reachable")
+        tool = str(Path(device).with_name("recover_namespace.py"))
+        for gateway, expected in (("10.70.0.123", "BLOCKED"), ("10.70.0.1", "TUNNEL_RESTORED_RECHECK_REQUIRED")):
+            restored = run("ip","netns","exec","mkapp",sys.executable,tool,"--restore-wg0",
+                           data=gateway+"\n", ok=False)
+            check(json.loads(restored.stdout)["status"] == expected, "Recovery status mismatch")
+            verify_guard(expected != "BLOCKED")
+            if expected != "BLOCKED":
+                time.sleep(2)  # allow IPv6 duplicate-address detection after reactivation
+            app_probes(expected != "BLOCKED")
+            print("KILL LAB recovery", expected)
         ipn("mkapp","link","del","wg0");assert_only(("lo",));app_probes(False)
-        print("KILL LAB interface removed: application remains disconnected; persistent OS reboot/sleep/GUI/AI/WebRTC/DNS NOT_RUN")
+        print("KILL LAB interface removed: application remains disconnected; persistent OS reboot/sleep/GUI/AI/browser-WebRTC/system-DNS NOT_RUN")
         print("KILL SWITCH LAB PASS: real Linux isolated runtime topology; not a whole-device or physical-client guarantee")
     finally:
         if udp_server and udp_server.poll() is None:udp_server.terminate();udp_server.wait(timeout=5)
         for n in ("mkapp","mkserver"):run("ip","netns","del",n,ok=False)
 def main():
     if len(sys.argv)==3 and sys.argv[1]=="--inner":inner(sys.argv[2]);return 0
-    if os.environ.get("MATRESHKA_KILL_LAB")!="YES" or not hasattr(os,"geteuid") or os.geteuid()!=0 or any(not shutil.which(x) for x in ("ip","wg","ping","unshare")):
+    if os.environ.get("MATRESHKA_KILL_LAB")!="YES" or not hasattr(os,"geteuid") or os.geteuid()!=0 or any(not shutil.which(x) for x in ("ip","wg","ping","unshare","nft")):
         print("KILL SWITCH LAB NOT_RUN: disposable root namespace and tools required");return 2
     parent=os.readlink("/proc/self/ns/net")
     r=subprocess.run(["unshare","--mount","--propagation","private","--net","--",sys.executable,str(Path(__file__).resolve()),"--inner",parent],capture_output=True,text=True,timeout=140)

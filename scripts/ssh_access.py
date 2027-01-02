@@ -74,7 +74,7 @@ def main():
             return 0 if r.returncode==0 else 2
         print("SOCKS5 only, foreground. Starting SSH; this is NOT VPN or proof of app isolation.")
         print("Stop with Ctrl+C. Do not close the terminal until finished. No password is accepted here.",flush=True)
-        r=subprocess.run(argv,stdin=subprocess.DEVNULL,check=False)
+        r=subprocess.run(argv,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
         print(json.dumps({"status":"PROXY_STOPPED" if r.returncode==0 else "PROXY_BLOCKED",
                           "deployment_authorized":False}))
         return 0 if r.returncode==0 else 2
