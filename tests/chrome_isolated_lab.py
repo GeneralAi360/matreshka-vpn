@@ -33,6 +33,16 @@ def inner(parent):
         def do_GET(self):
             seen.append((self.path,self.client_address[0]))
             b=b"<html><body>MATRESHKA_SYNTHETIC_OK</body></html>"
+            if self.path.startswith("/ice/"):
+                port = int(self.path.split("/")[-1])
+                b = b"""<script>
+                const pc = new RTCPeerConnection({iceServers:[{urls:'stun:192.0.2.8:%d'}]});
+                pc.createDataChannel('test');
+                pc.onicegatheringstatechange = () => {
+                    if (pc.iceGatheringState === 'gathering') fetch('/started/%d');
+                };
+                pc.createOffer().then(offer => pc.setLocalDescription(offer));
+                </script>""" % (port, port)
             self.send_response(200);self.send_header("Content-Type","text/html");self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(b)));self.end_headers();self.wfile.write(b)
     class Socks(socketserver.BaseRequestHandler):
         def handle(self):
@@ -186,6 +196,8 @@ def inner(parent):
                 stop(client);stop(daemon)
                 run(["ip","addr","del","8.8.8.8/32","dev","lo"])
         try:
+            from ice_lab import check_ice
+            check_ice(chrome, t, flags, proxy_port, run, check, seen, web.server_port)
             devtools()
             check(browser("http-proxied",f"http://vpn.test:{web.server_port}/http-on",True),"HTTP proxy failed")
             check(("/http-on","127.0.0.2") in seen,"HTTP did not traverse proxy")
